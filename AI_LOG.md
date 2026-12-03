@@ -48,3 +48,54 @@ Em 26/11/2026, a revisão local aprovou as suítes oficiais 00, 01 e 02 e os
 Python e executados cenários de integração com as duas políticas, reinícios,
 falhas e alarmes. O estudante solicitou revisão do relatório antes da mudança
 de `ETAPA_ATUAL`.
+
+### Registro de uso de IA — Etapa 03
+
+O estudante aprovou o plano e autorizou os blocos de forma separada. O Codex
+conferiu o ambiente, implementou o leitor, o Repository SQLite, a interface,
+os gráficos e o CSV, e apresentou os respectivos testes. O estudante
+aprovou os resultados dos blocos 0 a 4 e pediu nova validação do Bloco 4
+antes da documentação final.
+
+Foram aceitas a classificação de obsolescência acima de 180 s, a identidade
+`(sessao, ciclo)`, a preservação de valores nulos e a separação de
+responsabilidades. Na revisão dos gráficos, o seletor do AppTest foi
+ajustado para o elemento que a versão instalada expõe. A captura vazia
+inicial foi descartada como evidência visual. O estudante relatou a
+mensagem do WSL ao tentar abrir o navegador automaticamente.
+
+Em 03/12/2026, o Codex executou as suítes cumulativas e a cobertura da
+Etapa 03, verificou integração e falhas em diretórios temporários e
+inspecionou a tela renderizada no Chrome com os três processos ativos.
+Houve ocorrências intermitentes de rejeição por timestamp futuro nas
+verificações do controlador. Um diagnóstico isolado reproduziu uma
+diferença entre as fontes de relógio do WSL. A reexecução da suíte 03
+e a medição posterior passaram.
+
+O estudante questionou se a diferença inicial poderia ser apenas a virada
+de segundo. A investigação com relógios amostrados antes e depois da
+chamada reproduziu a rejeição entre planta e controlador no mesmo segundo
+de `CLOCK_REALTIME`. Após revisar o diagnóstico e o patch, o estudante
+autorizou a troca pontual da fonte de hora. O Codex aplicou o patch e
+executou o mesmo teste de relógio defasado no binário anterior, em que
+falhou, e no corrigido, em que passou. Também verificou os limites de
+idade, o futuro e a preservação das saídas quando a consulta falha.
+As suítes 00 a 03 e a cobertura da Etapa 03 passaram após o ajuste.
+
+### Auditoria da especificação — 03/12/2026
+
+O estudante analisou a especificação de 21/10/2026 e solicitou a exibição
+explícita da confirmação na tela. O Codex conferiu o PDF local, acrescentou
+a exibição do ID aceito com indicação de obsolescência e testou a diferença
+entre confirmação e potência aplicada. Um teste autoral adicional executou
+o fluxo da planta até o controlador, Streamlit e SQLite, incluindo a
+expiração após cinco ciclos sem novo comando. As suítes 00 a 03 passaram
+com 13 executáveis autorais C++ e 42 casos autorais Python por suíte.
+A cobertura da Etapa 03 foi gerada novamente.
+
+A auditoria também atualizou o README, a matriz por requisito e o UML.
+O histórico Git e as discussões dos PRs #1 a #3 foram consultados.
+Foi localizada uma aprovação no PR #1. A divisão do trabalho e os
+registros de revisão cruzada dos dois integrantes aguardam confirmação.
+O documento docente usado na auditoria é de distribuição restrita e ficou
+fora do repositório.

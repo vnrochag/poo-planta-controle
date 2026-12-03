@@ -79,11 +79,14 @@ int processarAquisicao(
         DadosPlanta dados =
             Aquisicao::lerArquivo(caminho);
 
-        // Verifica a validade temporal.
+        // Verifica a validade temporal pelo relogio de tempo real.
+        timespec agora{};
+        if (clock_gettime(CLOCK_REALTIME, &agora) != 0) {
+            std::cerr << "Nao foi possivel consultar o relogio UTC.\n";
+            return EXIT_FAILURE;
+        }
         ResultadoTemporal temporal =
-            ValidadeTemporal::avaliar(
-                dados.timestamp,
-                std::time(nullptr));
+            ValidadeTemporal::avaliar(dados.timestamp, agora.tv_sec);
 
         if (temporal == ResultadoTemporal::Expirado) {
 

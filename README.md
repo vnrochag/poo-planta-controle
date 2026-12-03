@@ -2,14 +2,9 @@
 
 Repositório-base público: `rafaelrezo/poo-planta-controle`.
 Faça fork para desenvolver seu projeto. A planta de tanque é fornecida pronta;
-o controlador C++ implementa aquisição, controle e alarmes. O Streamlit
-ainda apresenta a tela inicial. A planta também pode ser usada isoladamente em aulas
-de arquivos, JSON, validação e tratamento de erros.
-
-Você começará executando a planta pronta, verá o arquivo criado e só depois
-desenvolverá os outros programas. Execute os comandos no terminal, na pasta
-que contém este README e o `Makefile`. Não é necessário usar Streamlit para
-começar a gerar ou ler os dados.
+o controlador C++ implementa aquisição, controle e alarmes. O supervisório
+Streamlit apresenta as medições e mantém um histórico SQLite. Execute os
+comandos na raiz do projeto, onde estão este README e o `Makefile`.
 
 ```text
 Planta pronta -> planta.json -> seu controlador C++ -> telemetria.json -> sua tela
@@ -23,35 +18,41 @@ Planta pronta -> planta.json -> seu controlador C++ -> telemetria.json -> sua te
 |---|---|---|
 | `planta/simulador.py` | pronta, testada, biblioteca padrão Python | gerar leituras e aplicar comandos |
 | `controlador/main.cpp` | aquisição e controle automático implementados | validar snapshots, publicar comandos e gerar telemetria com alarmes |
-| `supervisor/app.py` | abre uma página inicial | supervisão a desenvolver |
+| `supervisor/app.py` | supervisão e histórico implementados | consultar telemetria, mostrar alarmes e gráficos e exportar CSV |
 | `tools/enviar_comando.py` | pronto | teste manual de atuação, sem política automática |
 | `docs/CONTRATO.md` | fornecido | formato, autoria dos arquivos e regras de troca |
 
-As políticas do tanque foram implementadas pela equipe.
-O enunciado e os critérios de avaliação são distribuídos separadamente pelo docente.
+O cenário é um tanque didático com nível (`LT-01`, em `%`) e temperatura
+(`TT-01`, em `C`). A bomba de enchimento e o aquecedor recebem potência de
+0% a 100%. O objetivo é operar na vizinhança de 70% de nível e 30 °C.
+O modelo inclui consumo, perdas térmicas e ruído. Os parâmetros, os
+limites do modelo, as fronteiras das políticas e os alarmes estão na
+[arquitetura](docs/ARQUITETURA.md#2-grandezas-e-atuadores). O formato e a
+autoria dos arquivos são definidos no [contrato](docs/CONTRATO.md).
+
+A auditoria usa a especificação oficial de 21/10/2026, de distribuição
+restrita. O PDF é mantido fora do repositório.
 
 ## 2. Fork e requisitos
 
 Use Python 3.12+, compilador C++17 e GNU Make (Linux, WSL ou ambiente equivalente).
-Primeiro faça fork pela interface do GitHub. Substitua `SEU_USUARIO` abaixo:
+O fork de entrega é [vnrochag/poo-planta-controle](https://github.com/vnrochag/poo-planta-controle).
+Para reproduzir esta entrega, clone esse fork:
 
 ```bash
-git clone https://github.com/SEU_USUARIO/poo-planta-controle.git
+git clone https://github.com/vnrochag/poo-planta-controle.git
 cd poo-planta-controle
 git remote -v
-git switch -c projeto/00-ambiente
-make test ETAPA=00
+git switch main
 ```
 
 Mantenha somente `origin`, apontando para seu fork. Abra todas as PRs da branch
 para a `main` do próprio fork. Não adicione `upstream` nem abra PR contra a base
 do professor. Preserve os commits iniciais e acrescente o trabalho da equipe.
 
-O comando compila o C++ com avisos tratados como erros e roda os testes da planta.
-Resultado esperado: `OK`. A etapa 00 confirma a infraestrutura, não o projeto pronto.
-Se aparecer `command not found`, confira se Python, g++ e Make estão instalados
-no terminal Linux/WSL que você está usando. `git remote -v` deve mostrar somente
-`origin`, com o endereço do seu fork nas linhas de leitura e escrita.
+As dependências e o build estão na [seção de execução](#4-executar-os-três-processos).
+`git remote -v` deve mostrar somente `origin`, apontando para o fork usado na
+entrega.
 
 ## 3. Experimentar arquivos antes de implementar o controle
 
@@ -148,25 +149,67 @@ mostra esse id e o nível passa a subir enquanto a bomba está atuando. Se esper
 sem enviar um id novo, a planta zera os atuadores após cinco ciclos. Isso ajuda a
 distinguir pedido escrito, pedido aceito e atuação expirada.
 
-## 4. Abrir o esqueleto Streamlit
+## 4. Executar os três processos
+
+No Ubuntu ou WSL, prepare o ambiente e compile o controlador:
 
 ```bash
+sudo apt install build-essential python3-venv nlohmann-json3-dev
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
-make supervisor PYTHON=.venv/bin/python
+make build
 ```
 
-A página inicial tem título, diretório e aviso de implementação incompleta.
-A equipe desenvolverá a leitura de `telemetria.json`, sem acesso direto à planta.
-A variável `POO_DADOS` pode escolher outro diretório para testes e demonstração.
-`requirements-dev.txt` instala também as ferramentas de cobertura; a planta
-isolada usa apenas a biblioteca padrão. Ao terminar de observar a página,
-encerre o comando de Streamlit com Ctrl+C no terminal onde o iniciou.
+O SQLite é acessado pelo módulo `sqlite3` da biblioteca padrão do Python.
+Com a preparação concluída, use terminais separados na raiz do projeto:
+
+| Terminal | Comando |
+|---|---|
+| Planta Python | `make planta` |
+| Controlador C++ | `./build/controlador --dados dados --politica on-off` |
+| Supervisório | `make supervisor PYTHON=.venv/bin/python` |
+
+Use `--politica faixas` para selecionar a outra estratégia. Abra a URL exibida
+pelo Streamlit, normalmente `http://localhost:8501`. No WSL, se o navegador
+não abrir automaticamente, abra a URL no navegador do Windows.
+
+Clique em **Atualizar leitura** para consultar a aquisição mais recente.
+A tela mostra a origem, o timestamp UTC, a idade, as leituras, a atuação
+aplicada e os alarmes. A seção de confirmação mostra o último ID aceito
+pela planta na sessão ou informa que ainda não houve confirmação.
+Depois que um comando expira, o ID aceito pode continuar visível com os
+atuadores em 0%. Aquisições com mais de 180 segundos são identificadas
+como antigas e a confirmação passa a ser identificada como pertencente à
+última aquisição observada. Um sensor em falha aparece como indisponível.
+
+O controlador aguarda uma aquisição válida para retomar após falhas de
+leitura. A reserva persistida permite recuperar o mesmo pedido após
+reiniciar o controlador. A planta cria outra sessão ao reiniciar, aceita
+comandos dessa sessão e usa zero após cinco ciclos sem novo comando
+válido por padrão. Na CLI da planta, `--timeout-comando` ajusta esse
+prazo em ciclos, `--seed` controla o ruído e `--intervalo` ajusta a espera
+entre ciclos. No supervisório, **Atualizar leitura** relê o snapshot.
+
+A variável `POO_DADOS` define o diretório de leitura de `telemetria.json` e
+de gravação de `historico.sqlite3`. O padrão é `dados/`. Ao escolher outro
+diretório, passe o mesmo caminho em `--dados` para planta e controlador.
+
+Em **Histórico**, consulte os gráficos de nível e temperatura. Use **Baixar
+histórico CSV** para exportar os registros ordenados. O CSV inclui sessão,
+ciclo, timestamp, medições e status, atuação aplicada e alarmes. Uma medição
+ausente fica em branco. Pontos de sessões distintas ou separados por falhas
+ou ciclos não observados ficam em trechos separados. O histórico registra
+somente os snapshots observados pela tela e continua consultável quando
+a telemetria atual está indisponível. Os gráficos e o CSV carregam os
+registros consultados em memória.
 
 ## 5. Incrementos e testes cumulativos
 
 Integre cada PR antes de abrir a branch seguinte. Parta da main atualizada e
 altere `ETAPA_ATUAL` no mesmo incremento, para que a CI da main mantenha as verificações.
+Após integrar a Etapa 03, use `projeto/04-entrega` para consolidar revisão
+cruzada, evidências de autoria e CI e a demonstração final. Nessa branch,
+a validação continua sendo da Etapa 03.
 `make test` sem `ETAPA` lê esse arquivo; especificar `ETAPA=01`, por exemplo,
 permite testar a próxima etapa antes de integrá-la.
 
@@ -302,24 +345,37 @@ A dependência também foi incluída no GitHub Actions.
 
 ### Matriz cumulativa de testes
 
-| Objeto/método | Comportamento verificado | Arquivo de teste | Tipo de caso | Lacuna conhecida |
-|---|---|---|---|---|
-| Medicao | Validação de valores, unidades e estados | autorais_medicao.cpp | Comum, fronteira e falha | Nem todas as combinações inválidas foram testadas |
-| Aquisicao::lerArquivo | Leitura de uma aquisição válida | autorais_aquisicao.cpp | Comum | Diferentes combinações de dados válidos |
-| Aquisicao::lerArquivo | Rejeição de entradas inválidas | autorais_aquisicao_falhas.cpp | Fronteira e falha | Nem todas as combinações de campos inválidos |
-| EstadoAquisicao::avaliar e registrar | Sessões, ciclos e preservação do estado | autorais_estado_aquisicao.cpp | Comum, fronteira e falha | Alternância entre múltiplas sessões |
-| EstadoAquisicao::carregar e salvar | Persistência e recuperação do estado | autorais_estado_persistencia.cpp | Comum e falha | Falha durante a substituição do arquivo |
-| ValidadeTemporal::avaliar | Validade, expiração e timestamp futuro | autorais_validade_temporal.cpp | Comum, fronteira e falha | Conversão de diferentes datas válidas |
-| Telemetria::publicar | Publicação, preservação dos dados e substituição do JSON | autorais_telemetria.cpp | Comum e falha | Interrupção durante a gravação |
-| Atuacao::Atuacao, bomba e aquecedor | Percentuais finitos em [0, 100] e consulta | autorais_atuacao.cpp | Comum, fronteira e falha | Validação de tipos JSON pertence à aquisição |
-| PoliticaControle::calcular e PoliticaOnOff::calcular | Chamada pela interface, histerese e potência parcial observada | autorais_politica_onoff.cpp | Comum e fronteira | Evolução longa do tanque fora do teste unitário |
-| PoliticaFaixas::calcular | Quatro faixas, transições exatas e comparação polimórfica | autorais_politica_faixas.cpp | Comum e fronteira | Evolução longa do tanque fora do teste unitário |
-| Comando::Comando e publicar | Identidade, percentuais, JSON UTF-8, substituição e limpeza do temporário | autorais_comando.cpp | Comum, fronteira e falha | Falha em flush ou fechamento, como disco cheio |
-| EstadoAquisicao::reservarComando, pendente, reconciliar e ultimoComandoConfirmado | Recuperação com mesmo ID e potência, confirmação atrasada e troca de sessão | autorais_estado_comandos.cpp | Comum, fronteira e falha | Interrupção nos demais pontos de escrita |
-| AvaliadorAlarmes::avaliar | Códigos, mensagens, severidades, simultaneidade e sensores em falha | autorais_avaliador_alarmes.cpp | Comum, fronteira e falha | Teste da avaliação isolada das operações de arquivo |
-| Fluxo do controlador e seleção da política | Aplicação, confirmação, repetição, regressão de ciclo, troca de sessão e seleção da política | test_controlador.py e autorais_integracao_controlador.py | Comum e falha | Laço contínuo validado em integração local |
-| Recuperação de comando pendente | Restaura mesmo ID e potências com arquivo ausente, inválido ou divergente, preservando o arquivo já correto | autorais_integracao_controlador.py | Comum e falha | ID pendente superado observado apenas no teste de estado |
-| Fluxo com falhas e alarmes | Estado inválido, bloqueio de escrita, aquisição expirada ou futura, sensores em falha e alarmes publicados | autorais_integracao_controlador.py | Comum, fronteira e falha | Erros no fechamento de arquivos |
+A coluna **Requisito** usa a numeração da versão obrigatória da especificação
+de 21/10/2026. Os resultados e limitações da execução estão nas seções de
+validação. A evidência de autoria e revisão do requisito 10 está na
+[seção de contribuição](#contribuição-e-revisão).
+
+| Objeto/método | Requisito | Resultado esperado verificado | Arquivo de teste | Tipo de caso | Lacuna conhecida |
+|---|---|---|---|---|---|
+| Medicao | 2, 6 | Validação de valores, unidades e estados | autorais_medicao.cpp | Comum, fronteira e falha | Nem todas as combinações inválidas foram testadas |
+| Aquisicao::lerArquivo | 2, 5 | Leitura de uma aquisição válida | autorais_aquisicao.cpp | Comum | Diferentes combinações de dados válidos |
+| Aquisicao::lerArquivo | 5, 6 | Rejeição de entradas inválidas | autorais_aquisicao_falhas.cpp | Fronteira e falha | Nem todas as combinações de campos inválidos |
+| EstadoAquisicao::avaliar e registrar | 6 | Sessões, ciclos e preservação do estado | autorais_estado_aquisicao.cpp | Comum, fronteira e falha | Alternância entre múltiplas sessões |
+| EstadoAquisicao::carregar e salvar | 5, 6 | Persistência e recuperação do estado | autorais_estado_persistencia.cpp | Comum e falha | Falha durante a substituição do arquivo |
+| ValidadeTemporal::avaliar | 6 | Validade, expiração e timestamp futuro | autorais_validade_temporal.cpp | Comum, fronteira e falha | Conversão de diferentes datas válidas |
+| Telemetria::publicar | 5 | Publicação, preservação dos dados e substituição do JSON | autorais_telemetria.cpp | Comum e falha | Interrupção durante a gravação |
+| Atuacao::Atuacao, bomba e aquecedor | 2, 5 | Percentuais finitos em [0, 100] e consulta | autorais_atuacao.cpp | Comum, fronteira e falha | Validação de tipos JSON pertence à aquisição |
+| PoliticaControle::calcular e PoliticaOnOff::calcular | 3, 4 | Chamada pela interface, histerese e potência parcial observada | autorais_politica_onoff.cpp | Comum e fronteira | Evolução longa do tanque fora do teste unitário |
+| PoliticaFaixas::calcular | 3, 4 | Quatro faixas, transições exatas e comparação polimórfica | autorais_politica_faixas.cpp | Comum e fronteira | Evolução longa do tanque fora do teste unitário |
+| Comando::Comando e publicar | 4, 5 | Identidade, percentuais, JSON UTF-8, substituição e limpeza do temporário | autorais_comando.cpp | Comum, fronteira e falha | Falha em flush ou fechamento, como disco cheio |
+| EstadoAquisicao::reservarComando, pendente, reconciliar e ultimoComandoConfirmado | 5, 6 | Recuperação com mesmo ID e potência, confirmação atrasada e troca de sessão | autorais_estado_comandos.cpp | Comum, fronteira e falha | Interrupção nos demais pontos de escrita |
+| AvaliadorAlarmes::avaliar | 7 | Códigos, mensagens, severidades, simultaneidade e sensores em falha | autorais_avaliador_alarmes.cpp | Comum, fronteira e falha | Teste da avaliação isolada das operações de arquivo |
+| Fluxo do controlador e seleção da política | 3, 5, 6 | Aplicação, confirmação, repetição, regressão de ciclo, troca de sessão e seleção da política | test_controlador.py e autorais_integracao_controlador.py | Comum e falha | Laço contínuo validado em integração local |
+| Recuperação de comando pendente | 5, 6 | Restaura mesmo ID e potências com arquivo ausente, inválido ou divergente, preservando o arquivo já correto | autorais_integracao_controlador.py | Comum e falha | ID pendente superado observado apenas no teste de estado |
+| Fluxo com falhas e alarmes | 6, 7 | Estado inválido, bloqueio de escrita, aquisição expirada ou futura, sensores em falha e alarmes publicados | autorais_integracao_controlador.py | Comum, fronteira e falha | Erros no fechamento de arquivos |
+| Consulta de hora no controlador | 6 | Reproduz fonte defasada, valida futuro e fronteira de 180 s e preserva saídas se a consulta falhar | autorais_relogio_controlador.py | Fronteira e falha | O teste injeta a divergência no Linux/WSL; ajustes bruscos do relógio do sistema ficam fora do cenário |
+| Planta e regras de comando | 1, 2, 5, 6 | Simulação, arquivos, expiração, sessões e comandos inválidos | test_planta.py | Comum, fronteira e falha | Encerramento interativo da CLI |
+| LeitorTelemetria.ler e LeituraTelemetria.obsoleta | 6, 8 | Contrato v1, falhas de acesso, nulo, data futura e fronteira de 180 s | autorais_leitor_telemetria.py | Comum, fronteira e falha | `leituras` com tipo inválido é rejeitada, mas não tem caso isolado |
+| RepositorioHistorico.registrar e listar | 4, 9 | Chave composta, preservação de nulo, ordenação, reabertura e falha SQL | autorais_historico.py | Comum, fronteira e falha | Volume elevado e acesso concorrente não medidos |
+| Interface do supervisório | 6, 7, 8, 9 | Tabela real, alarmes, obsolescência, deduplicação e banco indisponível | test_supervisor.py e autorais_interface_supervisor.py | Comum, fronteira e falha | Falha genérica de acesso à telemetria na tela |
+| grafico_sensor e exportar_csv | 8, 9 | Ordenação, trechos separados, nulos, sessões, CSV e interface sem telemetria atual | autorais_apresentacao_historico.py | Comum, fronteira e falha | Layout em diferentes tamanhos de janela |
+| mostrar_snapshot | 5, 8 | A tela distingue ID zero, ID aceito com potência zerada e confirmação de aquisição obsoleta | autorais_interface_supervisor.py | Comum e fronteira | AppTest verifica o conteúdo da tela |
+| Planta, controlador e supervisório | 1, 5, 6, 8, 9 | Snapshot chega à tela, repetição conserva o pedido, expiração zera os atuadores e mantém o ID aceito | autorais_interface_supervisor.py | Comum, fronteira e falha | Ciclos simulados em sequência; processos contínuos verificados em integração local |
 
 ### Resultados históricos da Etapa 01
 
@@ -407,3 +463,75 @@ O laço contínuo foi exercitado fora da medição automática. Em `main.cpp`,
 a mensagem para um pedido superado por um ID maior e opções secundárias da
 CLI ainda ficaram sem execução. Também permanecem lacunas de E/S, como a
 falha no fechamento de arquivos.
+
+## Etapa 03 — Validação local
+
+```bash
+make test ETAPA=00 PYTHON=.venv/bin/python
+make test ETAPA=01 PYTHON=.venv/bin/python
+make test ETAPA=02 PYTHON=.venv/bin/python
+make test ETAPA=03 PYTHON=.venv/bin/python
+make cobertura ETAPA=03 PYTHON=.venv/bin/python
+```
+
+| Suíte | Testes oficiais aprovados | Executáveis autorais C++ aprovados | Casos autorais Python aprovados |
+|---|---:|---:|---:|
+| 00 | 12 | 13 | 42 |
+| 01 | 15 | 13 | 42 |
+| 02 | 17 | 13 | 42 |
+| 03 | 19 | 13 | 42 |
+
+Na validação anterior à correção, houve rejeições intermitentes de
+snapshots recém-gerados. O rastreio no WSL reproduziu o erro entre os dois
+processos. O controlador leu o segundo anterior em `std::time(nullptr)`,
+embora as duas amostras de `CLOCK_REALTIME` ao redor da chamada já
+estivessem no segundo do timestamp da planta. A obtenção da hora passou
+a usar `clock_gettime(CLOCK_REALTIME)`. Em caso de falha da consulta,
+a aquisição termina antes de gravar comando, telemetria ou estado.
+
+O teste determinístico reprovou no executável anterior e passou no
+corrigido. Também foram confirmadas a aceitação aos 180 s, a rejeição
+aos 181 s e a rejeição de timestamps futuros. As quatro suítes e a
+cobertura da Etapa 03 passaram após a correção.
+
+| Cobertura da Etapa 03 | Linhas ou instruções | Funções | Ramificações |
+|---|---:|---:|---:|
+| C++ | 92,7% | 100,0% | 51,3% |
+| `main.cpp` | 92,6% | 100,0% | 49,4% |
+| Python | 97,6% | — | 95,0% |
+
+A cobertura combinada do Python foi 97,0%. No supervisório, as instruções
+cobertas foram 79/82 em `app.py`, 92/93 em `telemetria.py`, 32/32 na
+apresentação do histórico e 20/20 no repositório. Permanecem lacunas nas
+falhas genéricas de acesso, em algumas condições inválidas e em caminhos
+de E/S e do laço contínuo no C++. Os relatórios ficam em
+`build/relatorios/cpp/index.html` e `build/relatorios/python/index.html`.
+
+A integração local verificou aceitação de comandos nas duas políticas,
+reinícios do controlador e da planta, alarmes, falha de sensor, obsolescência
+e deduplicação. A inspeção no Chrome com os três processos ativos verificou
+indicadores, tabela, área de alarmes sem ocorrências, gráficos e botão de CSV.
+Alarmes ativos foram verificados separadamente com AppTest usando telemetria
+publicada pelo controlador em cenários controlados.
+
+Os testes da revisão da especificação também verificaram ID zero, confirmação
+com potência aplicada zerada, confirmação em snapshot obsoleto e o caminho
+da planta até a tela e o SQLite, incluindo expiração do comando sem renovação
+por releitura do ciclo.
+
+## Contribuição e revisão
+
+A dupla é formada por `vnrochag` e `zyacprogramador`. O fork principal de
+entrega é [vnrochag/poo-planta-controle](https://github.com/vnrochag/poo-planta-controle).
+
+| Integrante | Evidência comprovada |
+|---|---|
+| `vnrochag` | Planejamento inicial (`4654ae2`), configuração da CI da Etapa 00 (`f2f66fb`) e implementação das Etapas 01 (`5b2c64d`) e 02 (`436ed07`). |
+| `zyacprogramador` | Aprovou o [PR #1](https://github.com/vnrochag/poo-planta-controle/pull/1#pullrequestreview-5925293029) em 16/11/2026, sem comentário técnico registrado. |
+
+A consulta aos PRs #2 e #3 não retornou revisões registradas.
+
+A dupla ainda precisa informar o fork próprio de `zyacprogramador`, a
+divisão real das atividades, os artefatos de cada integrante, como as
+contribuições foram reunidas no fork de entrega e as evidências da
+revisão cruzada.

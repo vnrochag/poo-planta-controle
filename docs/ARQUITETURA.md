@@ -34,8 +34,7 @@ Alarmes publicados pelo controlador na Etapa 02
 - TEMP_BAIXA: temperatura < 22 °C.
 - TEMP_ALTA: temperatura > 40 °C.
 
-O nível crítico terá prioridade visual e será apresentado
-em vermelho no supervisório.
+O supervisório apresenta o alarme crítico primeiro, em vermelho.
 
 O controlador já apresenta diagnóstico de aquisição ausente,
 inválida ou obsoleta, além de identificar ciclos repetidos,
@@ -94,9 +93,9 @@ Controlador C++:
 
 Supervisório Python/Streamlit:
 
-- Apresentará medições, alarmes e gráficos.
-- Registrará histórico em SQLite.
-- Permitirá exportação CSV.
+- Valida e apresenta apenas a telemetria publicada pelo controlador.
+- Exibe idade, origem, medições, atuação observada e alarmes.
+- Registra snapshots observados no SQLite e oferece gráficos e exportação CSV.
 
 A comunicação é realizada pelos arquivos JSON definidos
 em docs/CONTRATO.md.
@@ -109,6 +108,7 @@ em docs/CONTRATO.md.
 | telemetria.json | Dados validados publicados pelo controlador. |
 | controlador_estado.json | Sessão, último ciclo concluído, ID confirmado e última solicitação, quando disponível. |
 | comando_planta.json | Solicitação com versão, sessão, ID e percentuais dos dois atuadores. |
+| historico.sqlite3 | Banco local escrito e consultado pelo supervisório no diretório `POO_DADOS`. |
 
 O controlador utiliza a biblioteca nlohmann/json para
 leitura e escrita dos documentos JSON.
@@ -145,6 +145,15 @@ Realiza tentativas de aquisição com intervalo de um segundo.
 - **Command**. `Comando` reúne sessão, ID e `Atuacao` e oferece `publicar()`.
   O arquivo é o canal para a planta, que valida e aplica o pedido antes
   de calcular um novo snapshot.
+- **Repository**. `RepositorioHistorico` encapsula SQLite e oferece
+  `registrar()` e `listar()`. A apresentação recebe snapshots ordenados
+  pela interface do repositório.
+
+Alternativas simples seriam uma condição na função principal para escolher
+a política, um objeto JSON local para enviar a atuação e SQL na própria tela.
+A interface Strategy permite testar as regras sem a CLI. Command guarda a
+identidade e os percentuais para recuperação antes da confirmação.
+Repository permite testar transações e consultas sem abrir o Streamlit.
 
 ## 8. Limitações da simulação
 
@@ -188,6 +197,12 @@ didático e a realização de testes manuais.
 
 A validade temporal da aquisição é independente
 do prazo de expiração da atuação, contado em ciclos.
+
+O controlador obtém os segundos UTC de `clock_gettime(CLOCK_REALTIME)`.
+Isso alinha a leitura com o relógio de tempo real usado para gerar o
+timestamp da planta. O limite de 180 s e a rejeição de timestamps futuros
+continuam em `ValidadeTemporal::avaliar()`. Se a consulta do relógio falhar,
+o controlador sinaliza erro antes de publicar telemetria, comando ou estado.
 
 ### 8.2. Limitações da persistência
 
@@ -310,6 +325,13 @@ classDiagram
         +calcular(nivel, temperatura, aplicada) Atuacao
     }
 
+    class Registro {
+        +string sessao
+        +uint64_t ciclo
+        +uint64_t confirmado
+        +optional~Solicitacao~ solicitacao
+    }
+
     class Solicitacao {
         +uint64_t ciclo
         +Comando comando
@@ -335,7 +357,8 @@ classDiagram
     PoliticaControle <|-- PoliticaOnOff
     PoliticaControle <|-- PoliticaFaixas
     PoliticaControle ..> Atuacao : calcula
-    EstadoAquisicao *-- "0..1" Solicitacao : registra
+    EstadoAquisicao *-- "0..1" Registro
+    Registro *-- "0..1" Solicitacao
     Solicitacao *-- Comando
     Comando *-- Atuacao
     Telemetria ..> AvaliadorAlarmes
@@ -395,3 +418,91 @@ O README registra os resultados oficiais, autorais e de cobertura. A integraçã
 local executou ambos os processos separadamente para as duas políticas,
 observou confirmações, expiração e reinícios e verificou falhas induzidas e
 alarmes em snapshots controlados.
+
+## 12. Supervisório — Etapa 03
+
+| Componente | Responsabilidade |
+|---|---|
+| `LeitorTelemetria` | Abrir e validar `telemetria.json` conforme o contrato v1, calcular idade em UTC e propagar falhas de acesso. |
+| `LeituraTelemetria` | Transportar o snapshot validado e a idade. A propriedade `obsoleta` indica idade superior a 180 s. |
+| `RepositorioHistorico` | Persistir a primeira observação de cada par sessão/ciclo e consultar os snapshots. |
+| `supervisor/app.py` | Coordenar leitura, histórico e interface Streamlit, com diagnósticos de arquivo e de banco. |
+| `supervisor/apresentacao_historico.py` | Converter os registros consultados em gráficos Altair e em CSV. |
+
+O limite de 180 segundos classifica a idade da aquisição no supervisório.
+Um timestamp futuro é rejeitado. Um snapshot antigo válido é identificado
+como antigo e pode entrar no histórico. Nenhum valor é reaproveitado como
+medição atual quando o sensor está em falha.
+
+`mostrar_snapshot()` exibe `ultimo_comando` como o último ID aceito pela
+planta naquela sessão. Zero indica ausência de confirmação. Em dados
+obsoletos, a confirmação é atribuída à última aquisição observada.
+Os indicadores de bomba e aquecedor mostram a potência aplicada no
+snapshot. Quando a atuação expira, o ID aceito permanece e a potência
+pode voltar a zero.
+
+A tabela `aquisicoes` tem chave primária composta por `sessao` e `ciclo`.
+O ciclo é armazenado como texto decimal para preservar inteiros maiores que
+o limite de `INTEGER` do SQLite e é reconstruído como inteiro na consulta.
+`timestamp` guarda o instante UTC e `dados_json` conserva os demais campos
+do contrato, incluindo os nulos. A inserção parametrizada ignora conflito
+somente na chave composta. A consulta ordena por timestamp e, nos empates,
+por sessão e valor numérico do ciclo.
+
+O botão **Atualizar leitura** executa uma nova leitura do snapshot. O
+histórico registra apenas snapshots observados pelo supervisório. Os
+gráficos interrompem os trechos em falhas, lacunas de ciclo ou mudanças de
+sessão. O CSV preserva status e alarmes e deixa valores numéricos ausentes
+em branco. A lista completa é carregada em memória para gráficos e exportação.
+
+### 12.1. Diagrama de classes do supervisório
+
+```mermaid
+classDiagram
+    class LeitorTelemetria {
+        -Path _caminho
+        -Callable _relogio
+        +ler() LeituraTelemetria
+    }
+    class LeituraTelemetria {
+        +dict dados
+        +float idade_segundos
+        +obsoleta bool
+    }
+    class RepositorioHistorico {
+        -Path _caminho
+        +registrar(leitura) bool
+        +listar() list~dict~
+    }
+    class TelemetriaInvalida
+    LeitorTelemetria ..> LeituraTelemetria : produz
+    LeitorTelemetria ..> TelemetriaInvalida : sinaliza
+    RepositorioHistorico ..> LeituraTelemetria : recebe
+```
+
+### 12.2. Fluxo entre processos
+
+```mermaid
+sequenceDiagram
+    participant P as Planta Python
+    participant A as planta.json
+    participant C as Controlador C++
+    participant O as comando_planta.json
+    participant T as telemetria.json
+    participant S as Supervisório Streamlit
+    participant B as historico.sqlite3
+    P->>A: Publica aquisição e último ID aceito
+    C->>A: Lê e valida o snapshot
+    C->>T: Publica aquisição validada e alarmes
+    opt Sensores operacionais e nova solicitação
+        C->>O: Publica comando após salvar a reserva
+        P->>O: Lê e valida a solicitação
+        P->>A: Publica atuação aplicada e confirmação
+    end
+    S->>T: Lê e valida a cada atualização da tela
+    opt Snapshot válido
+        S->>B: Registra por sessão e ciclo
+    end
+    S->>B: Consulta histórico se disponível
+    Note over S,B: Tabela, confirmação observada, alarmes, gráficos e CSV
+```
