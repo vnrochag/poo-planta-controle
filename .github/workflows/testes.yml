@@ -32,7 +32,7 @@ jobs:
             projeto/00-ambiente) etapa=00 ;;
             projeto/01-aquisicao) etapa=01 ;;
             projeto/02-controle) etapa=02 ;;
-            projeto/03-supervisor|projeto/04-entrega) etapa=03 ;;
+            projeto/03-supervisor|projeto/04-entrega|melhoria/supervisor-visual) etapa=03 ;;
             main) etapa=$(cat ETAPA_ATUAL) ;;
             *) echo "Branch sem etapa prevista: $BRANCH"; exit 1 ;;
           esac
