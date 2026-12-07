@@ -524,14 +524,49 @@ por releitura do ciclo.
 A dupla é formada por `vnrochag` e `zyacprogramador`. O fork principal de
 entrega é [vnrochag/poo-planta-controle](https://github.com/vnrochag/poo-planta-controle).
 
-| Integrante | Evidência comprovada |
-|---|---|
-| `vnrochag` | Planejamento inicial (`4654ae2`), configuração da CI da Etapa 00 (`f2f66fb`) e implementação das Etapas 01 (`5b2c64d`) e 02 (`436ed07`). |
-| `zyacprogramador` | Aprovou o [PR #1](https://github.com/vnrochag/poo-planta-controle/pull/1#pullrequestreview-5925293029) em 16/11/2026, sem comentário técnico registrado. |
+O fork individual de `zyacprogramador` é
+[zyacprogramador/poo-planta-controle](https://github.com/zyacprogramador/poo-planta-controle),
+criado a partir da base `rafaelrezo/poo-planta-controle`.
 
-A consulta aos PRs #2 e #3 não retornou revisões registradas.
+Conforme relato da dupla, `vnrochag` e `zyacprogramador` desenvolveram
+presencialmente todo o projeto, do início ao fim, no mesmo ambiente.
+Ambos participaram do planejamento, da arquitetura, da programação,
+dos testes, das correções, da revisão e da integração. Não houve
+divisão individual por arquivo ou funcionalidade. O código, os testes
+e a documentação foram desenvolvidos em conjunto.
 
-A dupla ainda precisa informar o fork próprio de `zyacprogramador`, a
-divisão real das atividades, os artefatos de cada integrante, como as
-contribuições foram reunidas no fork de entrega e as evidências da
-revisão cruzada.
+Os commits foram centralizados na conta `vnrochag` e reunidos no fork
+principal de entrega, `vnrochag/poo-planta-controle`. A autoria registrada
+no Git é preservada, incluindo o planejamento inicial (`4654ae2`), a
+configuração da CI da Etapa 00 (`f2f66fb`) e os commits de implementação
+das Etapas 01 (`5b2c64d`), 02 (`436ed07`) e 03 (`910865c`). O relato da
+dupla documenta a participação no trabalho compartilhado, e a seção de
+revisões lista os eventos comprovados no GitHub.
+
+### Revisões registradas
+
+- Em 16/11/2026, `zyacprogramador` aprovou o
+  [PR #1](https://github.com/vnrochag/poo-planta-controle/pull/1#pullrequestreview-5925293029).
+  A aprovação ficou registrada sem comentário técnico.
+- A consulta aos PRs #2 e #3 não retornou revisões registradas.
+- Em 03/12/2026, `zyacprogramador` revisou e aprovou o
+  [PR #4](https://github.com/vnrochag/poo-planta-controle/pull/4).
+  Na revisão, declarou ter conferido a interface Streamlit, o histórico
+  SQLite, os testes autorais, a confirmação dos comandos e o tratamento de
+  dados obsoletos. O PR foi integrado à `main` e a
+  [CI pós-integração](https://github.com/vnrochag/poo-planta-controle/actions/runs/47227851043)
+  passou.
+- Em 07/12/2026, `vnrochag` registrou no
+  [PR #4](https://github.com/vnrochag/poo-planta-controle/pull/4#issuecomment-7493317597)
+  a revisão técnica do teste de confirmação e expiração de comandos,
+  desenvolvido em conjunto pela dupla. A revisão confrontou as asserções
+  com o contrato e com as implementações da planta, do controlador e do
+  supervisório. Não foram identificados problemas técnicos que exigissem
+  alteração no cenário revisado.
+
+### Evidências a formalizar
+
+- Confirmar com o professor se a revisão documentada de um artefato
+  desenvolvido em conjunto atende à exigência de revisão cruzada
+  independente. A situação do requisito 10 permanece parcial até essa
+  confirmação.
