@@ -165,7 +165,7 @@ Com a preparação concluída, use terminais separados na raiz do projeto:
 
 | Terminal | Comando |
 |---|---|
-| Planta Python | `make planta` |
+| Planta Python | `make planta` e depois **Enter** ou **0** para operação normal |
 | Controlador C++ | `./build/controlador --dados dados --politica on-off` |
 | Supervisório | `make supervisor PYTHON=.venv/bin/python` |
 
@@ -173,7 +173,8 @@ Use `--politica faixas` para selecionar a outra estratégia. Abra a URL exibida
 pelo Streamlit, normalmente `http://localhost:8501`. No WSL, se o navegador
 não abrir automaticamente, abra a URL no navegador do Windows.
 
-Clique em **Atualizar leitura** para consultar a aquisição mais recente.
+O painel consulta a aquisição mais recente a cada dois segundos.
+O botão **Atualizar leitura** antecipa a consulta.
 A tela mostra a origem, o timestamp UTC, a idade, as leituras, a atuação
 aplicada e os alarmes. A seção de confirmação mostra o último ID aceito
 pela planta na sessão ou informa que ainda não houve confirmação.
@@ -194,7 +195,13 @@ A variável `POO_DADOS` define o diretório de leitura de `telemetria.json` e
 de gravação de `historico.sqlite3`. O padrão é `dados/`. Ao escolher outro
 diretório, passe o mesmo caminho em `--dados` para planta e controlador.
 
-Em **Histórico**, consulte os gráficos de nível e temperatura. Use **Baixar
+Em **Histórico**, os gráficos de nível e temperatura ficam lado a lado. A
+janela usa o ciclo e mostra as últimas 30, 60 (padrão) ou 120 aquisições
+da sessão. **Histórico completo** usa o horário UTC e abre na sessão mais
+recente. Use **Sessão do histórico** para ver outra sessão ou todas juntas.
+A escala **Geral** vai
+de 0 a 100 na unidade de cada sensor, e **Detalhada** acompanha os valores
+visíveis. Use **Baixar
 histórico CSV** para exportar os registros ordenados. O CSV inclui sessão,
 ciclo, timestamp, medições e status, atuação aplicada e alarmes. Uma medição
 ausente fica em branco. Pontos de sessões distintas ou separados por falhas
@@ -202,6 +209,90 @@ ou ciclos não observados ficam em trechos separados. O histórico registra
 somente os snapshots observados pela tela e continua consultável quando
 a telemetria atual está indisponível. Os gráficos e o CSV carregam os
 registros consultados em memória.
+
+### Cenários opcionais de falha de atuadores no WSL
+
+Execute `make planta` em um terminal e escolha um número no menu.
+**Enter** ou **0** inicia a operação normal com o intervalo original
+de um segundo. As opções **1 a 6** iniciam a falha no ciclo **30**
+e usam três segundos por ciclo para dar tempo ao controlador e ao
+painel, que consulta a telemetria a cada dois segundos.
+
+Fora de um terminal interativo, `make planta` inicia a operação normal
+automaticamente. Você pode configurar o cenário por argumentos explícitos
+com `python3 -m planta.simulador` ou pela variável `PLANTA_ARGS` do Make.
+Informe juntos `--falha`, `--falha-inicio` e `--falha-duracao`. Esses
+argumentos têm prioridade sobre o menu. A falha começa no ciclo indicado
+e termina antes do ciclo início + duração.
+
+Com um comando válido em vigor, a potência física dos equipamentos
+selecionados pelo cenário é forçada a 0% ou 100%. A mesma potência alimenta as equações
+da planta e o campo `atuadores` do JSON. O `ultimo_comando` continua
+registrando o ID aceito, que pode solicitar outra potência. O C++ gera
+os alarmes a partir das leituras calculadas pela planta. Comando ausente,
+inválido ou expirado continua acionando a atuação segura em 0%.
+
+Na raiz do projeto, compile com `make build` e crie um diretório de
+demonstração novo com `mktemp -d /tmp/poo-falhas.XXXXXX`. Copie o caminho
+exibido e defina `BASE` com esse caminho em cada terminal. O exemplo
+abaixo usa `BASE=/tmp/poo-falhas.EXEMPLO` como referência.
+
+| Menu | `--falha` | Duração em ciclos | Alarmes verificados com início no ciclo 30 e seed 7 |
+|---:|---|---:|---|
+| 1 | `bomba-travada-desligada` | 80 | `NIVEL_BAIXO`, seguido de `NIVEL_CRITICO` |
+| 2 | `bomba-travada-ligada` | 30 | `NIVEL_ALTO` |
+| 3 | `aquecedor-travado-desligado` | 65 | `TEMP_BAIXA` |
+| 4 | `aquecedor-travado-ligado` | 35 | `TEMP_ALTA` |
+| 5 | `ambos-travados-desligados` | 80 | `NIVEL_BAIXO`, depois `NIVEL_CRITICO`, com `TEMP_BAIXA` também ativo |
+| 6 | `ambos-travados-ligados` | 35 | `NIVEL_ALTO` e `TEMP_ALTA` simultâneos |
+
+Para comparar as duas estratégias, execute cada linha em um terminal
+Ubuntu separado, após definir `BASE`. Escolha o mesmo número nos dois
+menus da planta. Na opção **5**, os equipamentos ficam travados em 0%
+do ciclo 30 ao 109 e voltam a obedecer ao comando válido no ciclo 110.
+Na opção **6**, eles ficam travados em 100% do ciclo 30 ao 64 enquanto
+houver comando válido. Se houver estado seguro, consulte o diagnóstico
+no painel.
+
+```bash
+./build/controlador --dados "$BASE/on-off" --politica on-off
+./build/controlador --dados "$BASE/faixas" --politica faixas
+make planta DADOS="$BASE/on-off"
+make planta DADOS="$BASE/faixas"
+POO_DADOS="$BASE/on-off" .venv/bin/python -m streamlit run supervisor/app.py --server.port 8511
+POO_DADOS="$BASE/faixas" .venv/bin/python -m streamlit run supervisor/app.py --server.port 8512
+```
+
+Abra [ON/OFF](http://localhost:8511) e [Faixas](http://localhost:8512).
+A indicação **Falha simulada** aparece no painel durante a janela do
+cenário. O nível crítico aparece em vermelho. Compare as políticas pelo
+número do ciclo e acompanhe os gráficos após o fim da falha. A indicação
+some na primeira aquisição fora da janela e os alarmes cessam conforme
+cada grandeza volta para fora da faixa de alarme. Depois da falha, a planta
+volta a responder ao comando válido em vigor.
+
+- **Solicitado:** `comando_planta.json` contém sessão, ID e potências pedidas.
+- **Aceito:** `ultimo_comando` registra o maior ID aceito na sessão.
+- **Aplicado:** `atuadores` traz as potências que entraram nas equações do
+  ciclo, incluindo falhas e estado seguro.
+
+Para comparar um pedido com a execução, compare a sessão e o ID do pedido
+com a confirmação na telemetria. O arquivo de comando pode já conter um
+pedido mais recente. O estado seguro tem prioridade como simplificação
+didática. A planta só dispõe de enchimento e aquecimento ativos. Nível e
+temperatura caem pelo consumo e pela perda térmica, respectivamente.
+O modelo tem ruído pseudoaleatório e não representa um tanque calibrado.
+Veja os [limites do modelo](docs/ARQUITETURA.md#8-limitações-da-simulação).
+
+Os testes em `tests/autorais_falhas_atuadores.py` executam os seis
+cenários nas duas políticas, com uma aquisição processada por ciclo,
+e verificam os cinco alarmes, a confirmação, a potência aplicada e a
+recuperação. Os resultados e a reprodução estão em
+[Docs de testes](docs/TESTES.md#regressão-dos-cenários-de-falha-e-do-painel).
+Na execução ao vivo, o controlador e o Streamlit
+consultam snapshots em seus próprios intervalos e podem perder ciclos.
+Uma leitura isolada aparece como ponto no gráfico, sem criar uma linha
+através dos ciclos não observados.
 
 ## 5. Incrementos e testes cumulativos
 

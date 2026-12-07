@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -36,6 +37,14 @@ class TestInterfaceSupervisor(unittest.TestCase):
         self.assertFalse(self.tela.exception)
         return self.tela
 
+    def test_importa_supervisor_em_processo_novo(self):
+        resultado = subprocess.run(
+            [sys.executable, "-c", "import supervisor.app"],
+            cwd=APP.parents[1],
+            capture_output=True, text=True, timeout=20,
+        )
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+
     def test_mostra_medicoes_atuacao_origem_e_alarmes(self):
         dados = self.snapshot()
         dados["leituras"][0]["valor"] = 4.5
@@ -48,7 +57,7 @@ class TestInterfaceSupervisor(unittest.TestCase):
         self.publicar(dados)
         tela = self.executar()
         self.assertEqual({m.label: m.value for m in tela.metric}, {
-            "Nível do tanque": "4.5 %", "Temperatura": "41 C",
+            "Nível do tanque": "4.5 %", "Temperatura": "41 °C",
             "Bomba aplicada": "70 %", "Aquecedor aplicado": "25 %",
         })
         tabela = tela.dataframe[0].value.set_index("tag")
@@ -60,6 +69,17 @@ class TestInterfaceSupervisor(unittest.TestCase):
             self.assertIn(texto, origem)
         self.assertIn("NIVEL_CRITICO", tela.error[0].value)
         self.assertIn("TEMP_ALTA", tela.warning[0].value)
+
+    def test_tanque_atualiza_a_altura_a_partir_da_medicao_anterior(self):
+        for nivel in (0, 100):
+            dados = self.snapshot()
+            dados["leituras"][0]["valor"] = nivel
+            self.publicar(dados)
+            tela = self.executar()
+            tanque = tela.get("html")[0].proto.body
+            self.assertIn(f'aria-valuenow="{nivel}"', tanque)
+            self.assertIn(f"--nivel:{nivel}%", tanque)
+            self.assertIn("--nivel-inicial:0%", tanque)
 
     def test_confirmacao_com_id_zero(self):
         self.publicar(self.snapshot())
@@ -147,6 +167,7 @@ class TestInterfaceSupervisor(unittest.TestCase):
         self.tela.button[0].click()
         tela = self.executar()
         self.assertEqual(tela.metric[0].value, "Indisponível")
+        self.assertFalse(tela.get("html"))
         nivel = tela.dataframe[0].value.set_index("tag").loc[["LT-01"]]
         self.assertTrue(nivel["valor"].isna().iloc[0])
         self.assertEqual(nivel["status"].iloc[0], "falha")

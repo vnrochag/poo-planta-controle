@@ -79,7 +79,15 @@ Aquecedor:
 
 Planta Python:
 
-- Simula as medições e responde aos atuadores.
+- Valida o comando e determina a potência efetivamente aplicada no ciclo.
+- Pode aplicar um cenário opcional de `FalhaAtuador` antes de calcular
+  as medições, usando as mesmas equações da operação normal.
+- O estado seguro tem prioridade sobre a falha simulada. Como
+  simplificação didática, comando ausente, inválido ou expirado zera
+  os dois atuadores mesmo em um cenário travado ligado.
+- Publica a potência física em `atuadores` e o maior ID aceito em
+  `ultimo_comando`. Esses campos permitem observar quando a execução
+  física difere da solicitação aceita.
 
 Controlador C++:
 
@@ -183,6 +191,14 @@ comando válido, conforme a configuração padrão.
 
 Os limites de alarme são didáticos e não representam
 limites de segurança de uma instalação industrial.
+
+Os perfis de `FalhaAtuador` cobrem bomba ou aquecedor individualmente
+em 0% ou 100%, além dos dois equipamentos juntos em 0% ou 100%.
+Cada sessão começa em operação normal salvo quando uma janela de falha
+alcança seu primeiro ciclo. O intervalo da falha é
+`inicio <= ciclo < inicio + duracao`. Ao fim, a potência volta a seguir
+o comando válido, e a dinâmica original determina o tempo de recuperação.
+Consulte a [configuração dos seis cenários](../README.md#cenários-opcionais-de-falha-de-atuadores-no-wsl).
 
 ### 8.1. Validade temporal
 
@@ -437,6 +453,11 @@ medição atual quando o sensor está em falha.
 `mostrar_snapshot()` exibe `ultimo_comando` como o último ID aceito pela
 planta naquela sessão. Zero indica ausência de confirmação. Em dados
 obsoletos, a confirmação é atribuída à última aquisição observada.
+O campo opcional `falha_simulada` identifica a janela do cenário no painel.
+Em dados obsoletos, ele é atribuído à última aquisição observada. Quando
+há `motivo_seguro`, o painel informa a precedência do estado seguro.
+O SQLite preserva o campo no JSON do snapshot e o CSV mantém suas colunas.
+
 Os indicadores de bomba e aquecedor mostram a potência aplicada no
 snapshot. Quando a atuação expira, o ID aceito permanece e a potência
 pode voltar a zero.
@@ -449,11 +470,15 @@ do contrato, incluindo os nulos. A inserção parametrizada ignora conflito
 somente na chave composta. A consulta ordena por timestamp e, nos empates,
 por sessão e valor numérico do ciclo.
 
-O botão **Atualizar leitura** executa uma nova leitura do snapshot. O
-histórico registra apenas snapshots observados pelo supervisório. Os
+O painel usa `st.fragment(run_every="2s")` para atualizar leituras e
+histórico. O botão **Atualizar leitura** permite uma consulta imediata.
+O histórico registra apenas snapshots observados pelo supervisório. Os
 gráficos interrompem os trechos em falhas, lacunas de ciclo ou mudanças de
 sessão. O CSV preserva status e alarmes e deixa valores numéricos ausentes
-em branco. A lista completa é carregada em memória para gráficos e exportação.
+em branco. A lista completa é consultada em memória. Os gráficos usam
+por padrão as 60 aquisições mais recentes da sessão atual. Também há
+janelas de 30 e 120 aquisições e uma vista de todo o histórico. O CSV
+exporta todos os registros consultados.
 
 ### 12.1. Diagrama de classes do supervisório
 

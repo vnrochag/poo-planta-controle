@@ -1,4 +1,6 @@
 PYTHON ?= python3
+DADOS ?= dados
+PLANTA_ARGS ?=
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -Wall -Wextra -Werror -pedantic
 ETAPA ?= $(shell cat ETAPA_ATUAL)
@@ -35,7 +37,7 @@ cobertura:
 	$(PYTHON) tools/cobertura.py --etapa $(ETAPA)
 
 planta:
-	$(PYTHON) -m planta.simulador --dados dados
+	$(PYTHON) -m planta.simulador --dados "$(DADOS)" --menu $(PLANTA_ARGS)
 
 controlador: build
 	./$(BUILD_DIR)/controlador --dados dados --uma-vez

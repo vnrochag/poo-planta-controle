@@ -125,3 +125,25 @@ Etapa 03. Passaram 19 testes oficiais, 13 executáveis autorais C++ e
 de funções e 51,3% de ramificações no C++, e de 97,6% de instruções e
 95,0% de ramificações no Python. O roteiro de apresentação foi proposto
 e o ensaio foi adiado por decisão do estudante.
+
+### Melhoria local do painel e cenários de falha
+
+Em 07/12/2026, a pedido de `vnrochag`, o Codex implementou o tanque
+animado, a atualização a cada dois segundos e as janelas e escalas dos
+gráficos. Um erro de importação foi relatado pelo estudante. A importação
+funcionou em um processo novo e foi acrescentada uma regressão para
+verificá-la de forma isolada.
+
+O estudante solicitou seis cenários programáveis de falha. O Codex
+implementou os perfis e confirmou a prioridade do estado seguro para
+preservar a atuação zerada em caso de comando ausente, inválido ou
+expirado. A opção de falha altera a potência aplicada às equações
+originais e é identificada pelo campo opcional `falha_simulada`.
+Os alarmes permanecem sob responsabilidade do avaliador em C++.
+
+A suíte cumulativa confirmou a operação padrão e os seis cenários nas
+duas políticas. A verificação do painel usou AppTest com telemetria
+produzida pelo controlador. O Codex conferiu a deduplicação do histórico,
+a presença do botão CSV e os relatórios da nova cobertura. Esta validação
+dos cenários não incluiu inspeção visual em navegador. Os resultados
+deste incremento estão em [docs/TESTES.md](docs/TESTES.md#regressão-dos-cenários-de-falha-e-do-painel).
