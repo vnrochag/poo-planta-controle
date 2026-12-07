@@ -6,9 +6,60 @@ from pathlib import Path
 
 import streamlit as st
 
-from supervisor.apresentacao_historico import exportar_csv, grafico_sensor
+from supervisor.apresentacao_historico import exportar_csv, grafico_sensor, janela_sessao
 from supervisor.historico import RepositorioHistorico
 from supervisor.telemetria import LeitorTelemetria, LeituraTelemetria, TelemetriaInvalida
+
+
+def mostrar_tanque(nivel: float | None, sessao: str, obsoleta: bool) -> None:
+    anterior = st.session_state.get("nivel_anterior")
+    if nivel is None:
+        st.session_state.pop("nivel_anterior", None)
+        st.info("LT-01 em falha. Nível indisponível.")
+        return
+
+    origem = (sessao, obsoleta)
+    nivel_inicial = anterior[1] if anterior is not None and anterior[0] == origem else nivel
+    st.session_state.nivel_anterior = (origem, nivel)
+    st.html(f"""
+        <style>
+            .poo-tanque {{
+                position: relative;
+                height: 12rem;
+                border: 2px solid #64748b;
+                border-radius: 0.75rem;
+                overflow: hidden;
+                background: repeating-linear-gradient(
+                    to top, transparent 0 calc(25% - 1px), #64748b55 calc(25% - 1px) 25%
+                );
+            }}
+            .poo-agua {{
+                position: absolute;
+                inset: auto 0 0;
+                height: var(--nivel);
+                background: linear-gradient(180deg, #38bdf8, #0369a1);
+                animation: poo-nivel 550ms ease-out;
+            }}
+            @keyframes poo-nivel {{
+                from {{ height: var(--nivel-inicial); }}
+                to {{ height: var(--nivel); }}
+            }}
+            @media (prefers-reduced-motion: reduce) {{
+                .poo-agua {{ animation: none; }}
+            }}
+        </style>
+        <div class="poo-tanque" role="meter" aria-label="Nível do tanque LT-01"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="{nivel}">
+            <div class="poo-agua" style="--nivel-inicial:{nivel_inicial}%;--nivel:{nivel}%"></div>
+        </div>
+    """)
+    st.caption("Escala do tanque: 0% a 100%")
+
+
+def mostrar_atuador(rotulo: str, potencia: float, estado_ativo: str, estado_inativo: str) -> None:
+    st.metric(rotulo, f"{potencia:g} %", border=True)
+    st.badge(estado_ativo if potencia > 0 else estado_inativo,
+             color="green" if potencia > 0 else "gray")
 
 
 def mostrar_snapshot(leitura: LeituraTelemetria) -> None:
@@ -35,28 +86,28 @@ def mostrar_snapshot(leitura: LeituraTelemetria) -> None:
         confirmacao = f"Último comando aceito pela planta: ID {ultimo_comando}."
     st.markdown(f"**{origem_confirmacao}** · {confirmacao}")
 
-    nivel, temperatura, bomba, aquecedor = st.columns(4)
-    sensores = {item["tag"]: item for item in dados["leituras"]}
-    for coluna, rotulo, tag in (
-        (nivel, "Nível do tanque", "LT-01"),
-        (temperatura, "Temperatura", "TT-01"),
-    ):
-        sensor = sensores[tag]
-        valor = sensor["valor"]
-        coluna.metric(rotulo, "Indisponível" if valor is None else f"{valor:g} {sensor['unidade']}")
+    if "falha_simulada" in dados:
+        origem_falha = "Falha simulada na última aquisição" if leitura.obsoleta else "Falha simulada"
+        cenario = dados["falha_simulada"].replace("-", " ")
+        mensagem = f"{origem_falha} · {cenario}"
+        if dados["motivo_seguro"] is not None:
+            mensagem += " · Estado seguro prioritário. Atuadores zerados."
+        st.text(mensagem)
 
-    atuadores = dados["atuadores"]
-    bomba.metric("Bomba aplicada", f"{atuadores['bomba']:g} %")
-    aquecedor.metric("Aquecedor aplicado", f"{atuadores['aquecedor']:g} %")
-
-    st.subheader("Leituras dos sensores")
-    st.dataframe(
-        [
-            {campo: sensor[campo] for campo in ("tag", "valor", "unidade", "status")}
-            for sensor in dados["leituras"]
-        ],
-        hide_index=True,
-    )
+    sensores = {item["tag"]: item["valor"] for item in dados["leituras"]}
+    nivel, temperatura = sensores["LT-01"], sensores["TT-01"]
+    tanque, termico, atuacao = st.columns([2, 1, 1])
+    with tanque:
+        st.metric("Nível do tanque", "Indisponível" if nivel is None else f"{nivel:g} %")
+        mostrar_tanque(nivel, dados["sessao"], leitura.obsoleta)
+    with termico:
+        st.metric("Temperatura", "Indisponível" if temperatura is None else f"{temperatura:g} °C",
+                  border=True)
+        st.caption("TT-01")
+    with atuacao:
+        atuadores = dados["atuadores"]
+        mostrar_atuador("Bomba aplicada", atuadores["bomba"], "Ligada", "Desligada")
+        mostrar_atuador("Aquecedor aplicado", atuadores["aquecedor"], "Ligado", "Desligado")
 
     st.subheader("Alarmes da aquisição" if leitura.obsoleta else "Alarmes ativos")
     alarmes = sorted(dados["alarmes"], key=lambda alarme: alarme["severidade"] != "critico")
@@ -68,6 +119,16 @@ def mostrar_snapshot(leitura: LeituraTelemetria) -> None:
             st.error(f"Crítico · {mensagem}")
         else:
             st.warning(f"{alarme['severidade'].capitalize()} · {mensagem}")
+
+
+    with st.expander("Leituras dos sensores"):
+        st.dataframe(
+            [
+                {campo: sensor[campo] for campo in ("tag", "valor", "unidade", "status")}
+                for sensor in dados["leituras"]
+            ],
+            hide_index=True,
+        )
 
 
 def obter_snapshot(diretorio: Path) -> LeituraTelemetria | None:
@@ -101,9 +162,38 @@ def mostrar_historico(caminho: Path, leitura: LeituraTelemetria | None) -> None:
         st.info("Nenhuma aquisição registrada no histórico.")
         return
 
-    st.caption("Snapshots observados pelo supervisório. Falhas e ciclos não observados interrompem as linhas.")
-    st.altair_chart(grafico_sensor(registros, "LT-01"))
-    st.altair_chart(grafico_sensor(registros, "TT-01"))
+    janela, escala = st.columns(2)
+    janelas = {"Últimas 30": 30, "Últimas 60": 60, "Últimas 120": 120, "Histórico completo": None}
+    limite = janelas[janela.selectbox("Aquisições no gráfico", list(janelas), index=1)]
+    detalhada = escala.radio("Escala vertical", ["Geral", "Detalhada"], horizontal=True) == "Detalhada"
+    visiveis = registros
+    if limite is not None:
+        sessao = leitura.dados["sessao"] if leitura is not None else registros[-1]["sessao"]
+        visiveis = janela_sessao(registros, sessao, limite)
+        origem = (
+            "Última sessão observada" if leitura is None or leitura.obsoleta else "Sessão atual"
+        )
+        st.caption(f"{origem} · {len(visiveis)} de até {limite} aquisições no gráfico")
+    else:
+        inicios = {}
+        for registro in registros:
+            inicios.setdefault(registro["sessao"], registro["timestamp"])
+        sessoes = list(dict.fromkeys(registro["sessao"] for registro in reversed(registros)))
+        rotulos = {
+            sessao: f"Sessão {len(sessoes) - i} · {inicios[sessao].replace('T', ' ').removesuffix('Z')} UTC"
+            for i, sessao in enumerate(sessoes)
+        }
+        escolhas = {rotulos[sessao]: sessao for sessao in sessoes}
+        escolhas["Todas as sessões"] = None
+        sessao = escolhas[st.selectbox("Sessão do histórico", list(escolhas))]
+        if sessao is not None:
+            visiveis = [registro for registro in registros if registro["sessao"] == sessao]
+    st.caption("Pontos isolados são leituras sem vizinho observado. As linhas respeitam as lacunas. O CSV inclui o histórico completo.")
+    nivel, temperatura = st.columns(2)
+    for coluna, tag in ((nivel, "LT-01"), (temperatura, "TT-01")):
+        coluna.altair_chart(grafico_sensor(
+            visiveis, tag, ao_vivo=limite is not None, escala_detalhada=detalhada,
+        ))
     st.download_button(
         "Baixar histórico CSV",
         data=exportar_csv(registros),
@@ -112,15 +202,22 @@ def mostrar_historico(caminho: Path, leitura: LeituraTelemetria | None) -> None:
     )
 
 
+@st.fragment(run_every="2s")
+def mostrar_painel(diretorio: Path) -> None:
+    st.button("Atualizar leitura")
+    leitura = obter_snapshot(diretorio)
+    if leitura is None:
+        st.session_state.pop("nivel_anterior", None)
+    else:
+        mostrar_snapshot(leitura)
+    st.divider()
+    mostrar_historico(diretorio / "historico.sqlite3", leitura)
+
+
 def main() -> None:
     st.set_page_config(page_title="Supervisório do tanque", layout="wide")
     st.title("Supervisório do tanque")
-    st.button("Atualizar leitura")
-    diretorio = Path(os.environ.get("POO_DADOS", "dados"))
-    leitura = obter_snapshot(diretorio)
-    if leitura is not None:
-        mostrar_snapshot(leitura)
-    mostrar_historico(diretorio / "historico.sqlite3", leitura)
+    mostrar_painel(Path(os.environ.get("POO_DADOS", "dados")))
 
 
 if __name__ == "__main__":

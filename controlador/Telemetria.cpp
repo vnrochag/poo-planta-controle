@@ -60,7 +60,7 @@ void Telemetria::publicar(
     }
 
     // Monta a telemetria conforme o contrato.
-    const nlohmann::json documento = {
+    nlohmann::json documento = {
         {"versao", dados.versao},
         {"sessao", dados.sessao},
         {"ciclo", dados.ciclo},
@@ -82,6 +82,10 @@ void Telemetria::publicar(
 
         {"alarmes", alarmes}
     };
+
+    if (dados.falhaSimulada.has_value()) {
+        documento["falha_simulada"] = *dados.falhaSimulada;
+    }
 
     // Define o caminho do arquivo temporario.
     std::filesystem::path temporario = caminho;

@@ -114,6 +114,10 @@ def _validar_documento(dados: object) -> datetime:
         for alarme in alarmes
     ):
         raise TelemetriaInvalida("Alarmes devem conter código, mensagem e severidade textuais")
+    if "falha_simulada" in dados and (
+        not isinstance(dados["falha_simulada"], str) or not dados["falha_simulada"]
+    ):
+        raise TelemetriaInvalida("falha_simulada deve ser texto não vazio")
     return instante
 
 

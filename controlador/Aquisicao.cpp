@@ -378,6 +378,15 @@ DadosPlanta Aquisicao::lerArquivo(
         motivoSeguro = motivo;
     }
 
+    std::optional<std::string> falhaSimulada;
+    const auto campoFalha = documento.find("falha_simulada");
+    if (campoFalha != documento.end()) {
+        if (!campoFalha->is_string() || campoFalha->get_ref<const std::string&>().empty()) {
+            throw std::runtime_error("Campo falha_simulada invalido");
+        }
+        falhaSimulada = campoFalha->get<std::string>();
+    }
+
     // 35. Reune todas as informacoes validadas.
     return DadosPlanta{
         1,
@@ -390,6 +399,7 @@ DadosPlanta Aquisicao::lerArquivo(
         aquecedor,
         ultimoComando,
         erroComando,
-        motivoSeguro
+        motivoSeguro,
+        falhaSimulada
     };
 }

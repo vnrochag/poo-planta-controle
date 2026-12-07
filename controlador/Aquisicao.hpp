@@ -23,6 +23,7 @@ struct DadosPlanta {
     std::uint64_t ultimoComando;
     std::optional<std::string> erroComando;
     std::optional<std::string> motivoSeguro;
+    std::optional<std::string> falhaSimulada = std::nullopt;
 };
 
 class Aquisicao {

@@ -58,6 +58,15 @@ validação e decisão pelo controlador, preservando o único escritor de cada a
 - `erro_comando`: diagnóstico textual ou `null`.
 - `motivo_seguro`: `sem_arquivo`, `comando_invalido`, `comando_expirado` ou `null`.
 
+A extensão de falhas programadas acrescenta o campo opcional
+`falha_simulada` a `planta.json` e `telemetria.json`. Quando presente,
+é um texto não vazio que identifica o cenário no ciclo observado.
+A planta o omite fora da janela da falha, inclusive na operação padrão.
+O campo pode coexistir com `motivo_seguro`: se o estado seguro estiver
+ativo, os atuadores ficam em 0% e o cenário não força a potência.
+O controlador copia o campo validado para a telemetria. Comandos não
+contêm esse campo. Snapshots anteriores sem o campo continuam válidos.
+
 Os clientes devem validar forma, tipos, unidades e significado antes de usar os dados.
 Uma nova sessão exige abandonar o ciclo e os ids da sessão anterior.
 

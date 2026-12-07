@@ -148,3 +148,35 @@ a revisão considera relevância dos casos, resultado verificado e lacunas expli
 - [Coverage.py — cobertura de ramificações](https://coverage.readthedocs.io/en/latest/branch.html)
 - [Coverage.py — subprocessos](https://coverage.readthedocs.io/en/latest/subprocess.html)
 - [gcovr — relatórios HTML](https://gcovr.com/en/stable/output/html.html)
+
+## Regressão dos cenários de falha e do painel
+
+A suíte cumulativa carrega `tests/autorais_falhas_atuadores.py`.
+O teste integra a planta e o binário C++ em diretórios temporários,
+com seed 7 e uma aquisição por execução do controlador.
+
+| Caso | Evidência verificada |
+|---|---|
+| Operação padrão nas duas políticas | Potências seguem as solicitações aceitas e os snapshots não têm o campo opcional. |
+| Seis falhas nas duas políticas | Potência forçada no intervalo exato, diferença entre solicitação e atuação física e ID confirmado preservado. |
+| Alarmes e recuperação | Os cinco códigos saem do C++. Os cenários simultâneos mostram alarmes nas duas grandezas na mesma aquisição. Os alarmes deixam de aparecer na recuperação. |
+| Falhas de comunicação | Estado seguro zera os dois atuadores mesmo na falha travada ligada. Comando repetido não renova validade. |
+| Streamlit com telemetria real | AppTest checa indicação da falha, alarmes, recuperação, deduplicação SQLite e disponibilidade da exportação. Os testes de apresentação validam o conteúdo do CSV. |
+
+Reprodução na raiz do projeto
+
+```bash
+make test ETAPA=03 PYTHON=.venv/bin/python
+make cobertura ETAPA=03 PYTHON=.venv/bin/python
+```
+
+Resultado local desse incremento em 07/12/2026
+
+- 19 testes oficiais, 51 casos autorais Python e 13 executáveis autorais C++.
+- C++ com 92,7% de linhas, 100,0% de funções e 51,3% de ramificações.
+- Python com 97,2% de instruções, 93,5% de ramificações e 96,4% combinados.
+
+Relatórios gerados em `build/relatorios/cpp/index.html` e
+`build/relatorios/python/index.html`. O AppTest verifica a lógica do painel.
+A animação e a observação contínua dos cenários em navegador exigem
+verificação visual separada.
