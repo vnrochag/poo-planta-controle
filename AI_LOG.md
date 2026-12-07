@@ -99,3 +99,29 @@ Foi localizada uma aprovação no PR #1. A divisão do trabalho e os
 registros de revisão cruzada dos dois integrantes aguardam confirmação.
 O documento docente usado na auditoria é de distribuição restrita e ficou
 fora do repositório.
+
+### Registro de uso de IA — Etapa 04
+
+Em 07/12/2026, o Codex conferiu a integração da Etapa 03 e auditou
+os requisitos e as evidências de entrega. A pedido de `vnrochag`,
+atualizou o README para registrar os forks, o desenvolvimento
+presencial conjunto relatado pela dupla e as revisões documentadas.
+A proposta inicial de procurar uma contribuição de autoria exclusiva
+foi substituída, por orientação de `vnrochag`, pela revisão de um
+artefato desenvolvido em conjunto, preservando a autoria do Git.
+
+O Codex analisou o teste de confirmação e expiração de comandos e o
+executou isoladamente, com resultado aprovado. `vnrochag` informou ter
+conferido pessoalmente o teste, o contrato e a análise, sem identificar
+problemas técnicos que exigissem alteração. Após sua aprovação, o Codex
+publicou o texto autorizado na conta `vnrochag` e vinculou a
+[revisão no PR #4](https://github.com/vnrochag/poo-planta-controle/pull/4#issuecomment-7493317597)
+ao README. A aceitação da revisão de trabalho conjunto como revisão
+cruzada independente permanece pendente de confirmação do professor.
+
+Na validação técnica final, o Codex executou a suíte e a cobertura da
+Etapa 03. Passaram 19 testes oficiais, 13 executáveis autorais C++ e
+42 casos autorais Python. A cobertura foi de 92,7% de linhas, 100,0%
+de funções e 51,3% de ramificações no C++, e de 97,6% de instruções e
+95,0% de ramificações no Python. O roteiro de apresentação foi proposto
+e o ensaio foi adiado por decisão do estudante.
