@@ -294,6 +294,7 @@ classDiagram
         +uint64_t ultimoComando
         +optional~string~ erroComando
         +optional~string~ motivoSeguro
+        +optional~string~ falhaSimulada
     }
 
     class Aquisicao {
@@ -477,8 +478,13 @@ gráficos interrompem os trechos em falhas, lacunas de ciclo ou mudanças de
 sessão. O CSV preserva status e alarmes e deixa valores numéricos ausentes
 em branco. A lista completa é consultada em memória. Os gráficos usam
 por padrão as 60 aquisições mais recentes da sessão atual. Também há
-janelas de 30 e 120 aquisições e uma vista de todo o histórico. O CSV
-exporta todos os registros consultados.
+janelas de 30 e 120 aquisições. O histórico completo usa horário UTC e
+abre na sessão mais recente, com seleção de outra sessão ou de todas.
+Pontos isolados permanecem visíveis. A escala vertical geral usa a
+faixa do sensor e a detalhada acompanha os valores exibidos. O CSV
+exporta todos os registros consultados. O tanque do painel usa a
+medição de LT-01 e CSS para animar a transição entre leituras válidas.
+Se LT-01 estiver em falha, o painel indica indisponibilidade.
 
 ### 12.1. Diagrama de classes do supervisório
 

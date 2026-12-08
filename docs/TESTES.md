@@ -170,11 +170,26 @@ make test ETAPA=03 PYTHON=.venv/bin/python
 make cobertura ETAPA=03 PYTHON=.venv/bin/python
 ```
 
-Resultado local desse incremento em 07/12/2026
+Resultado da revisão final local de 07/12/2026 na `main` (`f0287d4`)
 
-- 19 testes oficiais, 51 casos autorais Python e 13 executáveis autorais C++.
-- C++ com 92,7% de linhas, 100,0% de funções e 51,3% de ramificações.
-- Python com 97,2% de instruções, 93,5% de ramificações e 96,4% combinados.
+- 19 testes oficiais, 53 casos autorais Python e 13 executáveis autorais C++.
+- C++ com 92,7% de linhas (619/668), 100,0% de funções (39/39) e 51,3% de
+  ramificações (1.107/2.158).
+- Python com 96,3% de instruções (448/465), 94,2% de ramificações (130/138)
+  e 95,9% combinados.
+
+Uma verificação local com três processos separados e a política Faixas
+observou o comando 1 aceito no ciclo 2. O servidor Streamlit respondeu
+e o AppTest verificou o SQLite e os dois gráficos com os dados dessa
+execução.
+
+A emissão, a aceitação e a atuação em falha travada ligada são verificadas
+por ciclo nas duas políticas. O AppTest com telemetria real verifica a
+falha dupla desligada e a recuperação. Os testes de gráficos checam
+janelas, sessões, lacunas e seleção do histórico completo. Entre as lacunas
+identificadas estão o fim de entrada no menu, a resposta da CLI a
+interrupção manual, erros de acesso genéricos à telemetria e a rejeição
+isolada de um campo opcional `falha_simulada` inválido.
 
 Relatórios gerados em `build/relatorios/cpp/index.html` e
 `build/relatorios/python/index.html`. O AppTest verifica a lógica do painel.

@@ -85,9 +85,11 @@ A sessão deve coincidir com a aquisição atual. `id` é inteiro positivo maior
 `ultimo_comando`; os dois atuadores são obrigatórios e aceitam números em `[0,100]`.
 Booleanos, strings numéricas e chaves de atuadores desconhecidas são rejeitados.
 
-O comando é considerado antes de calcular a próxima leitura. A confirmação vem
-em `ultimo_comando` e nos atuadores de `planta.json`; gravar o arquivo não prova
-que a planta o aplicou. Id repetido não reaplica nem renova um comando. Id menor
+O comando é considerado antes de calcular a próxima leitura. Em
+`planta.json`, `ultimo_comando` confirma o ID aceito e `atuadores`
+informa a potência efetivamente aplicada. A aceitação registra a validação
+do comando. A potência pode diferir da solicitada em caso de falha simulada
+ou estado seguro. Id repetido não reaplica nem renova um comando. Id menor
 é inválido. Após 5 ciclos sem um id novo aceito, ambos os atuadores vão a zero.
 Esse prazo é configurável com `--timeout-comando` e conta ciclos, não segundos.
 
@@ -104,6 +106,7 @@ Ao reiniciar, reconcilie o id confirmado e o id pendente antes de emitir outro.
 
 Copie da aquisição validada os campos `versao`, `sessao`, `ciclo`, `timestamp`,
 `leituras`, `atuadores`, `ultimo_comando`, `erro_comando` e `motivo_seguro`.
+Quando presente na aquisição e válido, copie também `falha_simulada`.
 Acrescente `alarmes`, uma lista inicialmente vazia. Cada alarme ativo terá
 `codigo`, `mensagem` e `severidade` textuais, por exemplo:
 

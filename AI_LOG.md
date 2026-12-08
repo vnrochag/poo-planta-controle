@@ -147,3 +147,41 @@ produzida pelo controlador. O Codex conferiu a deduplicação do histórico,
 a presença do botão CSV e os relatórios da nova cobertura. Esta validação
 dos cenários não incluiu inspeção visual em navegador. Os resultados
 deste incremento estão em [docs/TESTES.md](docs/TESTES.md#regressão-dos-cenários-de-falha-e-do-painel).
+
+### Revisão final antes da apresentação — 07/12/2026
+
+A pedido de `vnrochag`, o Codex confrontou o PDF oficial de 21/10/2026
+com a implementação, os diagramas e os testes da `main` em `f0287d4`
+(PR #6). A suíte cumulativa e sua repetição instrumentada passaram com
+19 testes oficiais, 13 executáveis autorais C++ e 53 casos autorais Python.
+Os resultados de cobertura foram lidos dos relatórios gerados. Em um
+diretório temporário, uma execução com três processos independentes
+confirmou a subida do Streamlit e a aceitação do comando 1 no ciclo 2
+com a política Faixas. O AppTest verificou os dois gráficos e a criação
+do banco SQLite com os snapshots dessa execução.
+
+Nesta revisão, o Codex atualizou o README, a arquitetura, o contrato,
+a documentação de testes e este registro. A validação anterior da
+entrega inicial permaneceu identificada como histórica. Foi esclarecida
+a distinção entre pedido, ID aceito e atuação e foram registrados o menu,
+a seleção de sessões e as lacunas de validação. A implementação foi
+preservada. O estudante relatou anteriormente que o histórico completo
+funcionou no navegador. A revisão atual não repetiu essa inspeção visual.
+A ressalva sobre revisão cruzada de artefato conjunto foi mantida.
+
+### Relatório final para entrega — 07/12/2026
+
+A pedido de `vnrochag`, o Codex sintetizou em Markdown e PDF de duas
+páginas as decisões e os resultados do projeto. Foram usados o código,
+a documentação revisada e os registros anteriores de uso do ChatGPT e
+do Codex. O relatório identifica a dupla pelos usuários confirmados
+no README e separa a validação automatizada das verificações visuais
+já registradas.
+
+A nova execução de `make test ETAPA=03 PYTHON=.venv/bin/python` e
+`make cobertura ETAPA=03 PYTHON=.venv/bin/python` confirmou 19 testes
+oficiais, 53 casos autorais Python e 13 executáveis autorais C++, com os
+mesmos percentuais da revisão anterior. O Codex comparou o texto extraído
+do PDF com o Markdown e verificou o link clicável do repositório.
+O README passou a referenciar os dois formatos. As mudanças são locais
+e a entrega pelo Classroom permanece com o estudante.

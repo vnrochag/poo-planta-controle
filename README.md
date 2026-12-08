@@ -12,6 +12,12 @@ Planta pronta -> planta.json -> seu controlador C++ -> telemetria.json -> sua te
      +---------- comando_planta.json ----+
 ```
 
+## Relatório final
+
+O relatório resume as decisões técnicas, os diferenciais da implementação
+e os resultados verificados do projeto. Está disponível em
+[Markdown](docs/RELATORIO_FINAL.md) e em [PDF de duas páginas](docs/RELATORIO_FINAL.pdf).
+
 ## 1. O que já funciona
 
 | Parte | Estado no projeto | Responsabilidade |
@@ -169,7 +175,10 @@ Com a preparação concluída, use terminais separados na raiz do projeto:
 | Controlador C++ | `./build/controlador --dados dados --politica on-off` |
 | Supervisório | `make supervisor PYTHON=.venv/bin/python` |
 
-Use `--politica faixas` para selecionar a outra estratégia. Abra a URL exibida
+ON/OFF liga e desliga cada equipamento com histerese. Faixas escolhe
+potências discretas conforme o valor medido. Use `--politica faixas` para
+selecionar essa estratégia e consulte os [limites das políticas](docs/ARQUITETURA.md#5-estratégias-de-controle).
+Abra a URL exibida
 pelo Streamlit, normalmente `http://localhost:8501`. No WSL, se o navegador
 não abrir automaticamente, abra a URL no navegador do Windows.
 
@@ -467,6 +476,8 @@ validação. A evidência de autoria e revisão do requisito 10 está na
 | grafico_sensor e exportar_csv | 8, 9 | Ordenação, trechos separados, nulos, sessões, CSV e interface sem telemetria atual | autorais_apresentacao_historico.py | Comum, fronteira e falha | Layout em diferentes tamanhos de janela |
 | mostrar_snapshot | 5, 8 | A tela distingue ID zero, ID aceito com potência zerada e confirmação de aquisição obsoleta | autorais_interface_supervisor.py | Comum e fronteira | AppTest verifica o conteúdo da tela |
 | Planta, controlador e supervisório | 1, 5, 6, 8, 9 | Snapshot chega à tela, repetição conserva o pedido, expiração zera os atuadores e mantém o ID aceito | autorais_interface_supervisor.py | Comum, fronteira e falha | Ciclos simulados em sequência; processos contínuos verificados em integração local |
+| `make planta` e seleção da falha | 1, 5 | Operação padrão, seis opções, entrada inválida, CLI explícita e execução sem terminal | autorais_falhas_atuadores.py | Comum e falha | Interrupção manual do menu não exercitada |
+| `FalhaAtuador`, planta e controlador | 5, 6, 7 | Intervalo exato, potência aplicada, cinco alarmes, recuperação e prioridade do estado seguro nas duas políticas | autorais_falhas_atuadores.py | Comum, fronteira e falha | Integração determinística por ciclo; renderização dos alarmes altos em navegador depende de ensaio |
 
 ### Resultados históricos da Etapa 01
 
@@ -556,6 +567,17 @@ CLI ainda ficaram sem execução. Também permanecem lacunas de E/S, como a
 falha no fechamento de arquivos.
 
 ## Etapa 03 — Validação local
+
+### Validação da versão com menu de falhas e painel visual
+
+A revisão de 07/12/2026 na `main` (`f0287d4`, PR #6) executou
+`make test ETAPA=03 PYTHON=.venv/bin/python` e
+`make cobertura ETAPA=03 PYTHON=.venv/bin/python`.
+As duas execuções passaram com 19 testes oficiais, 13 executáveis autorais
+C++ e 53 casos autorais Python. Os relatórios, os percentuais atuais e as
+lacunas estão na [documentação dos testes](docs/TESTES.md#regressão-dos-cenários-de-falha-e-do-painel).
+
+### Validação histórica da entrega inicial da Etapa 03
 
 ```bash
 make test ETAPA=00 PYTHON=.venv/bin/python
